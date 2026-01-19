@@ -1,0 +1,9 @@
+# Task 8 - Kubernetes Evidence: kubectl get pods
+
+# Commands to run when access is available:
+# kubectl get pods -n default -o wide
+# kubectl get svc -n default
+
+# Expected result:
+# - Pods for devops-assessment-app are Running
+# - Service devops-assessment-app-svc exists

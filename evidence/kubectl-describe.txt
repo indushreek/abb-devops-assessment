@@ -1,0 +1,10 @@
+# Task 8 - Kubernetes Evidence: kubectl describe
+
+# Commands to run when access is available:
+# kubectl describe deploy/devops-assessment-app -n default
+# kubectl describe pod <pod-name> -n default
+
+# Expected:
+# - readinessProbe and livenessProbe configured
+# - image set to <acr>.azurecr.io/devops-assessment-app:<tag>
+# - no CrashLoopBackOff

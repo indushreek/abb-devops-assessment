@@ -1,0 +1,15 @@
+# Task 12 Evidence: Pipeline Security
+
+Pipeline:
+- pipelines/security-pipeline.yml
+
+What it does:
+- npm ci
+- npm audit --json > evidence/security/npm-audit-report.json
+- Fails build if High/Critical vulnerabilities exist
+- Publishes artifact "security-scan"
+
+Evidence to attach when access is available:
+- Screenshot of pipeline run (pass/fail)
+- Artifact published: security-scan
+- The audit report file content (or attached artifact link)

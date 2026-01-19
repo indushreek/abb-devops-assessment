@@ -1,0 +1,16 @@
+# ---------- Base image ----------
+FROM node:20-alpine AS base
+WORKDIR /app
+
+# Install dependencies first (better layer caching)
+COPY package.json package-lock.json* ./
+RUN npm ci --only=production
+
+# Copy app source
+COPY app.js ./
+
+# App listens on 3000 by default
+EXPOSE 3000
+
+# Run the server
+CMD ["node", "app.js"]

@@ -1,0 +1,66 @@
+# Task 13: Secure Container Images - Scan Report
+
+Image scanned (example):
+- yourAcrName.azurecr.io/devops-assessment-app:<tag>
+
+## Recommended scanning methods (Azure-first)
+
+----------------------------------------
+A) Microsoft Defender for Cloud (recommended)
+----------------------------------------
+1) Enable Defender for Cloud:
+   - Azure Portal -> Microsoft Defender for Cloud -> Environment settings
+   - Enable Defender plans for Containers
+
+2) Ensure AKS + ACR are onboarded:
+   - Defender will scan container images pushed to ACR (based on plan/config)
+   - Defender will also provide runtime recommendations for AKS
+
+Evidence to capture:
+- Screenshot: Defender recommendations for ACR image vulnerabilities
+- Screenshot: CVEs list (summary, not secrets)
+- Screenshot: Remediation guidance
+
+----------------------------------------
+B) Trivy (CLI-based, if allowed)
+----------------------------------------
+Commands (run when access is available):
+
+# Pull image locally (optional)
+docker pull yourAcrName.azurecr.io/devops-assessment-app:<tag>
+
+# Run Trivy scan
+trivy image --severity LOW,MEDIUM,HIGH,CRITICAL --format table \
+  yourAcrName.azurecr.io/devops-assessment-app:<tag> > trivy-report.txt
+
+# Or JSON output
+trivy image --severity LOW,MEDIUM,HIGH,CRITICAL --format json \
+  yourAcrName.azurecr.io/devops-assessment-app:<tag> > trivy-report.json
+
+Evidence to capture:
+- trivy-report.txt or trivy-report.json
+- Screenshot showing scan command and completion
+
+----------------------------------------
+C) Azure CLI / ACR Security (if available)
+----------------------------------------
+If Defender is enabled, Azure Portal will show vulnerability assessments for images.
+
+----------------------------------------
+## Report summary (to fill when scan is run)
+- Scan Tool Used: <Defender for Cloud / Trivy / Other>
+- Scan Date/Time: <YYYY-MM-DD HH:MM>
+- Image: <repo:tag>
+- Findings:
+  - Critical: <#>
+  - High: <#>
+  - Medium: <#>
+  - Low: <#>
+
+Top findings (example placeholders — replace with real results later):
+- CVE-XXXX-YYYY (Package: <pkg>, Version: <ver>, Severity: <sev>)
+- CVE-XXXX-YYYY (Package: <pkg>, Version: <ver>, Severity: <sev>)
+
+Notes:
+- No secret values are included in this report.
+- Actual CVE list should be attached from the scan output artifact.

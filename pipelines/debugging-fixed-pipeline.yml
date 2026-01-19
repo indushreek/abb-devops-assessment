@@ -1,0 +1,68 @@
+# Task 14 - FIXED pipeline
+# Fixes:
+# 1) Correct working directory (app)
+# 2) Uses pipeline variable ENV_NAME safely
+# 3) Adds validation + clear error messages
+
+trigger:
+  branches:
+    include:
+      - develop
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  nodeVersion: '20.x'
+  workingDir: 'app'
+  ENV_NAME: 'dev'  # Can be overridden in Azure DevOps pipeline variables
+
+steps:
+  - checkout: self
+    clean: true
+
+  - task: NodeTool@0
+    displayName: 'Use Node.js $(nodeVersion)'
+    inputs:
+      versionSpec: '$(nodeVersion)'
+
+  - script: |
+      set -euo pipefail
+
+      echo "Validating working directory..."
+      if [ ! -d "$(workingDir)" ]; then
+        echo "ERROR: Working directory '$(workingDir)' not found."
+        echo "Expected repository structure to include ./app"
+        exit 1
+      fi
+
+      echo "Working directory exists: $(workingDir)"
+      ls -la "$(workingDir)"
+    displayName: 'Validate repo structure'
+
+  - script: |
+      set -euo pipefail
+      cd "$(workingDir)"
+      npm ci
+    displayName: 'Install dependencies'
+
+  - script: |
+      set -euo pipefail
+      cd "$(workingDir)"
+      npm test
+    displayName: 'Run tests'
+
+  - script: |
+      set -euo pipefail
+
+      echo "Validating environment variable ENV_NAME..."
+      if [ -z "$(ENV_NAME)" ]; then
+        echo "ERROR: ENV_NAME is empty. Set it in pipeline variables or YAML."
+        exit 1
+      fi
+
+      echo "✅ Pipeline running for environment: $(ENV_NAME)"
+      # Here you would call deploy scripts/commands based on ENV_NAME
+      # Example placeholder:
+      echo "Deploy step placeholder for $(ENV_NAME) completed."
+    displayName: 'Deploy step (validated)'

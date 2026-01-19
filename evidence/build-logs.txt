@@ -1,0 +1,19 @@
+# Azure DevOps CI Pipeline Evidence (Task 2)
+
+Pipeline file:
+- pipelines/azure-devops-pipeline.yml
+
+Expected pipeline steps:
+1) Use Node.js 20.x
+2) npm ci
+3) npm test
+4) Publish artifact: drop
+
+Expected success indicators:
+- "Install dependencies" step completes with exit code 0
+- "Run tests" prints: Tests passed (placeholder)
+- Artifact "drop" is published
+
+If execution access is available later:
+- Add screenshots of successful pipeline run
+- Attach pipeline run logs here

@@ -1,0 +1,22 @@
+// Task 11: Find error patterns in the last 24 hours for AKS containers
+// Works with Container Insights / Log Analytics workspace tables.
+// If your workspace uses ContainerLogV2, use that query variant below.
+
+// ------------------------------
+// Variant A: ContainerLog (classic)
+// ------------------------------
+ContainerLog
+| where TimeGenerated >= ago(24h)
+| where LogEntry has_any ("error", "exception", "fail", "fatal", "panic")
+| project TimeGenerated, Computer, Image, Name, LogEntry
+| order by TimeGenerated desc
+
+// ------------------------------
+// Variant B: ContainerLogV2 (newer workspaces)
+// Uncomment if needed
+// ------------------------------
+// ContainerLogV2
+// | where TimeGenerated >= ago(24h)
+// | where LogMessage has_any ("error", "exception", "fail", "fatal", "panic")
+// | project TimeGenerated, Computer, ContainerImage, ContainerName, LogMessage
+// | order by TimeGenerated desc

@@ -1,0 +1,25 @@
+# Task 5 - Terraform AKS Evidence
+
+Files:
+- terraform/aks-terraform-script.tf
+- terraform/variables.tf
+- terraform/outputs.tf
+
+Commands to run when access is available:
+1) cd terraform
+2) terraform init
+3) terraform fmt -check
+4) terraform validate
+5) terraform plan -out tfplan
+6) terraform apply tfplan
+
+Expected results:
+- Resource Group created
+- ACR created
+- AKS created
+- Role assignment AcrPull created
+
+Evidence to attach:
+- terraform plan output (summary)
+- terraform apply output (success)
+- outputs: acr_login_server, aks_name

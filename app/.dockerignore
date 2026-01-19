@@ -1,0 +1,12 @@
+node_modules
+npm-debug.log
+.git
+.gitignore
+Dockerfile
+README.md
+pipelines
+terraform
+k8s
+helm
+docs
+evidence

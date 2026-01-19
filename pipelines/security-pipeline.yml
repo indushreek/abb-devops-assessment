@@ -1,0 +1,87 @@
+# Task 12: Pipeline Security
+# - Runs dependency vulnerability scan (npm audit)
+# - Publishes audit report as artifact
+
+trigger:
+  branches:
+    include:
+      - main
+      - develop
+
+pr:
+  branches:
+    include:
+      - main
+      - develop
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  nodeVersion: '20.x'
+  workingDir: 'app'
+
+steps:
+  - checkout: self
+    clean: true
+
+  - task: NodeTool@0
+    displayName: 'Use Node.js $(nodeVersion)'
+    inputs:
+      versionSpec: '$(nodeVersion)'
+
+  - script: |
+      set -euo pipefail
+      cd $(workingDir)
+      npm ci
+    displayName: 'Install dependencies'
+
+  # Generate audit report (JSON) but do not print secrets (none here)
+  - script: |
+      set -euo pipefail
+      cd $(workingDir)
+      mkdir -p ../evidence/security
+      # npm audit returns non-zero if vulnerabilities are found; we want the report regardless.
+      npm audit --json > ../evidence/security/npm-audit-report.json || true
+      echo "npm audit report generated at evidence/security/npm-audit-report.json"
+    displayName: 'Dependency vulnerability scan (npm audit)'
+
+  # Optional: fail pipeline if High/Critical vulns exist
+  - script: |
+      set -euo pipefail
+      node - <<'NODE'
+      const fs = require('fs');
+      const p = 'evidence/security/npm-audit-report.json';
+      const data = JSON.parse(fs.readFileSync(p, 'utf8'));
+
+      // npm audit output structure differs by npm versions.
+      // Handle both "metadata.vulnerabilities" and "vulnerabilities" cases.
+      let v = (data.metadata && data.metadata.vulnerabilities) ? data.metadata.vulnerabilities : null;
+
+      // If not present, do not fail (still publish report).
+      if (!v) {
+        console.log('No metadata.vulnerabilities found - not failing build.');
+        process.exit(0);
+      }
+
+      const high = v.high || 0;
+      const critical = v.critical || 0;
+
+      console.log(`Vulnerabilities -> high: ${high}, critical: ${critical}`);
+
+      if (high > 0 || critical > 0) {
+        console.error('Failing pipeline due to High/Critical vulnerabilities.');
+        process.exit(1);
+      }
+
+      console.log('No High/Critical vulnerabilities detected.');
+      process.exit(0);
+      NODE
+    displayName: 'Fail build on High/Critical vulnerabilities'
+
+  - task: PublishBuildArtifacts@1
+    displayName: 'Publish security scan artifacts'
+    inputs:
+      PathtoPublish: '$(Build.SourcesDirectory)/evidence/security'
+      ArtifactName: 'security-scan'
+      publishLocation: 'Container'

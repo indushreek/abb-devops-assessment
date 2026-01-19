@@ -1,0 +1,16 @@
+# Task 9 - Helm Chart Evidence
+
+Chart location:
+- helm/
+
+Commands to run when access is available:
+# helm lint ./helm
+# helm install devops-app ./helm --set image.repository=<acr>.azurecr.io/devops-assessment-app --set image.tag=<tag>
+# helm upgrade devops-app ./helm --set replicaCount=3
+# helm list
+# kubectl get all
+
+Expected evidence:
+- helm install successful
+- resources created (Deployment, Service)
+- pods in Running state

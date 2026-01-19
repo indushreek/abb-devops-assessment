@@ -1,0 +1,189 @@
+# Task 4: Multi-stage pipeline (Dev -> QA -> Prod)
+# - Builds and pushes Docker image to ACR
+# - Deploys to AKS Dev, QA, Prod environments
+# - Includes approval gates (configured via Azure DevOps Environments UI)
+
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  azureSubscription: 'AZURE_SERVICE_CONNECTION_NAME'
+
+  acrName: 'yourAcrName'
+  acrLoginServer: 'yourAcrName.azurecr.io'
+  imageName: 'devops-assessment-app'
+  imageTag: '$(Build.BuildId)'
+
+  resourceGroup: 'rg-devops-assessment'
+  aksName: 'aks-devops-assessment'
+  namespace: 'default'
+
+stages:
+  # ---------------------------
+  # Build Stage
+  # ---------------------------
+  - stage: Build
+    displayName: 'Build & Push Image'
+    jobs:
+      - job: BuildPush
+        displayName: 'Docker Build & Push to ACR'
+        steps:
+          - checkout: self
+            clean: true
+
+          - task: AzureCLI@2
+            displayName: 'ACR Login'
+            inputs:
+              azureSubscription: '$(azureSubscription)'
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -e
+                az acr login --name "$(acrName)"
+
+          - script: |
+              set -e
+              docker build -t $(acrLoginServer)/$(imageName):$(imageTag) ./app
+              docker push $(acrLoginServer)/$(imageName):$(imageTag)
+            displayName: 'Build & Push'
+
+  # ---------------------------
+  # Deploy to DEV
+  # ---------------------------
+  - stage: Deploy_Dev
+    displayName: 'Deploy to DEV'
+    dependsOn: Build
+    variables:
+      envName: 'dev'
+    jobs:
+      # Using Azure DevOps Environment enables approvals/checks in UI
+      - deployment: DeployDev
+        displayName: 'Deploy to AKS (DEV)'
+        environment: 'dev'   # Create Environment named "dev" and set approvals if needed
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  clean: true
+
+                - task: AzureCLI@2
+                  displayName: 'Get AKS credentials'
+                  inputs:
+                    azureSubscription: '$(azureSubscription)'
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      set -e
+                      az aks get-credentials \
+                        --resource-group "$(resourceGroup)" \
+                        --name "$(aksName)" \
+                        --overwrite-existing
+
+                - task: Bash@3
+                  displayName: 'Deploy manifests (DEV)'
+                  inputs:
+                    targetType: inline
+                    script: |
+                      set -e
+                      echo "Deploying to DEV using image: $(acrLoginServer)/$(imageName):$(imageTag)"
+                      kubectl apply -n $(namespace) -f k8s/service.yaml
+                      sed "s|IMAGE_PLACEHOLDER|$(acrLoginServer)/$(imageName):$(imageTag)|g" k8s/deployment.yaml \
+                        | kubectl apply -n $(namespace) -f -
+                      kubectl rollout status -n $(namespace) deploy/devops-assessment-app --timeout=180s
+                      kubectl get pods -n $(namespace) -o wide
+
+  # ---------------------------
+  # Deploy to QA (Approval Gate)
+  # ---------------------------
+  - stage: Deploy_QA
+    displayName: 'Deploy to QA'
+    dependsOn: Deploy_Dev
+    variables:
+      envName: 'qa'
+    jobs:
+      - deployment: DeployQA
+        displayName: 'Deploy to AKS (QA)'
+        environment: 'qa'    # Create Environment named "qa" and configure approvals/checks
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  clean: true
+
+                - task: AzureCLI@2
+                  displayName: 'Get AKS credentials'
+                  inputs:
+                    azureSubscription: '$(azureSubscription)'
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      set -e
+                      az aks get-credentials \
+                        --resource-group "$(resourceGroup)" \
+                        --name "$(aksName)" \
+                        --overwrite-existing
+
+                - task: Bash@3
+                  displayName: 'Deploy manifests (QA)'
+                  inputs:
+                    targetType: inline
+                    script: |
+                      set -e
+                      echo "Deploying to QA using image: $(acrLoginServer)/$(imageName):$(imageTag)"
+                      kubectl apply -n $(namespace) -f k8s/service.yaml
+                      sed "s|IMAGE_PLACEHOLDER|$(acrLoginServer)/$(imageName):$(imageTag)|g" k8s/deployment.yaml \
+                        | kubectl apply -n $(namespace) -f -
+                      kubectl rollout status -n $(namespace) deploy/devops-assessment-app --timeout=180s
+                      kubectl get pods -n $(namespace) -o wide
+
+  # ---------------------------
+  # Deploy to PROD (Approval Gate)
+  # ---------------------------
+  - stage: Deploy_Prod
+    displayName: 'Deploy to PROD'
+    dependsOn: Deploy_QA
+    variables:
+      envName: 'prod'
+    jobs:
+      - deployment: DeployProd
+        displayName: 'Deploy to AKS (PROD)'
+        environment: 'prod'  # Create Environment named "prod" and configure approvals/checks
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  clean: true
+
+                - task: AzureCLI@2
+                  displayName: 'Get AKS credentials'
+                  inputs:
+                    azureSubscription: '$(azureSubscription)'
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      set -e
+                      az aks get-credentials \
+                        --resource-group "$(resourceGroup)" \
+                        --name "$(aksName)" \
+                        --overwrite-existing
+
+                - task: Bash@3
+                  displayName: 'Deploy manifests (PROD)'
+                  inputs:
+                    targetType: inline
+                    script: |
+                      set -e
+                      echo "Deploying to PROD using image: $(acrLoginServer)/$(imageName):$(imageTag)"
+                      kubectl apply -n $(namespace) -f k8s/service.yaml
+                      sed "s|IMAGE_PLACEHOLDER|$(acrLoginServer)/$(imageName):$(imageTag)|g" k8s/deployment.yaml \
+                        | kubectl apply -n $(namespace) -f -
+                      kubectl rollout status -n $(namespace) deploy/devops-assessment-app --timeout=180s
+                      kubectl get pods -n $(namespace) -o wide

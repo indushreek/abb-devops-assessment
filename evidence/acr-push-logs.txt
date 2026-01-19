@@ -1,0 +1,10 @@
+# Azure Container Registry Push
+# Commands (example):
+# az login
+# az acr login --name <yourACRName>
+# docker tag devops-assessment-app:1.0.0 <yourACRName>.azurecr.io/devops-assessment-app:1.0.0
+# docker push <yourACRName>.azurecr.io/devops-assessment-app:1.0.0
+
+# Expected output (example):
+# The push refers to repository [<yourACRName>.azurecr.io/devops-assessment-app]
+# latest: digest: sha256:... size: ...

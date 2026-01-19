@@ -1,0 +1,17 @@
+# Task 3 - CD Pipeline Evidence
+
+Pipeline file:
+- pipelines/cd-pipeline.yml
+
+Expected run outputs:
+- ACR login succeeded
+- Docker build succeeded
+- Docker push succeeded
+- AKS credentials fetched
+- kubectl apply succeeded
+- rollout status: successful
+
+Evidence to attach when access is available:
+- Screenshot of pipeline run (BuildAndPush stage)
+- Screenshot of pipeline run (DeployToAKS stage)
+- kubectl get pods output

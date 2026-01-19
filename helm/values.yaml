@@ -1,0 +1,42 @@
+replicaCount: 2
+
+image:
+  repository: yourAcrName.azurecr.io/devops-assessment-app
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 3000
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 256Mi
+
+probes:
+  readiness:
+    path: /health
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
+  liveness:
+    path: /health
+    initialDelaySeconds: 15
+    periodSeconds: 20
+    timeoutSeconds: 2
+    failureThreshold: 3
+
+# Secrets support (Task 6 compatible)
+# - If pipeline creates the secret (recommended), set enabled=false
+# - If Helm should create the secret, set enabled=true and pass real value at deploy time via --set
+secrets:
+  enabled: true
+  name: devops-assessment-secrets
+  data:
+    APP_API_KEY: "replace-me"

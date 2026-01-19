@@ -1,0 +1,14 @@
+# Docker Build (Local)
+# Command:
+# docker build -t devops-assessment-app:1.0.0 ./app
+
+# Expected successful output (example):
+# [+] Building ... done
+# => exporting to image ... done
+# => => naming to docker.io/library/devops-assessment-app:1.0.0 ... done
+
+# Smoke test (optional):
+# docker run -p 3000:3000 devops-assessment-app:1.0.0
+# Expected log:
+# ✅ Server started successfully on port 3000
+# 🎉 Hello World

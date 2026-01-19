@@ -1,0 +1,132 @@
+# Task 3: CD pipeline
+# - Builds Docker image
+# - Pushes to Azure Container Registry (ACR)
+# - Deploys to AKS using kubectl
+# - Fetches secrets from Azure Key Vault (Task 6) and creates/updates K8s secret
+#
+# NOTE: Service connections required in Azure DevOps:
+# 1) Azure Resource Manager service connection (for ACR/AKS/KeyVault access)
+
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  # Recommended: store non-secret values here; store secrets in Key Vault (Task 6)
+  azureSubscription: 'AZURE_SERVICE_CONNECTION_NAME'
+
+  acrName: 'yourAcrName'
+  acrLoginServer: 'yourAcrName.azurecr.io'
+  imageName: 'devops-assessment-app'
+  imageTag: '$(Build.BuildId)'
+
+  resourceGroup: 'rg-devops-assessment'
+  aksName: 'aks-devops-assessment'
+  namespace: 'default'
+
+  # Key Vault settings
+  keyVaultName: 'kv-devops-assessment'
+  k8sSecretName: 'devops-assessment-secrets'
+
+stages:
+  - stage: BuildAndPush
+    displayName: 'Build & Push Docker Image'
+    jobs:
+      - job: DockerBuildPush
+        displayName: 'Docker Build and Push to ACR'
+        steps:
+          - checkout: self
+            clean: true
+
+          - task: AzureCLI@2
+            displayName: 'ACR Login'
+            inputs:
+              azureSubscription: '$(azureSubscription)'
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+                echo "Logging in to ACR..."
+                az acr login --name "$(acrName)"
+                echo "ACR login completed."
+
+          - script: |
+              set -euo pipefail
+              echo "Building Docker image..."
+              docker build -t $(acrLoginServer)/$(imageName):$(imageTag) ./app
+              echo "Pushing Docker image..."
+              docker push $(acrLoginServer)/$(imageName):$(imageTag)
+            displayName: 'Docker build & push'
+
+  - stage: DeployToAKS
+    displayName: 'Deploy to AKS'
+    dependsOn: BuildAndPush
+    jobs:
+      - job: Deploy
+        displayName: 'Deploy manifests using kubectl'
+        steps:
+          - checkout: self
+            clean: true
+
+          # Ensures kubectl is available on the agent reliably
+          - task: KubectlInstaller@0
+            displayName: 'Install kubectl'
+            inputs:
+              kubectlVersion: 'latest'
+
+          - task: AzureCLI@2
+            displayName: 'Get AKS credentials'
+            inputs:
+              azureSubscription: '$(azureSubscription)'
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+                echo "Fetching AKS credentials..."
+                az aks get-credentials \
+                  --resource-group "$(resourceGroup)" \
+                  --name "$(aksName)" \
+                  --overwrite-existing
+
+                kubectl version --client
+                kubectl get ns
+
+          # Task 6: Fetch secrets from Key Vault into pipeline variables
+          - task: AzureKeyVault@2
+            displayName: 'Fetch secrets from Azure Key Vault'
+            inputs:
+              azureSubscription: '$(azureSubscription)'
+              KeyVaultName: '$(keyVaultName)'
+              SecretsFilter: 'APP_API_KEY'
+              RunAsPreJob: false
+
+          - task: Bash@3
+            displayName: 'Deploy Kubernetes manifests (with Key Vault secret)'
+            inputs:
+              targetType: inline
+              script: |
+                set -euo pipefail
+                echo "Deploying to namespace: $(namespace)"
+
+                # Create/Update K8s secret from Key Vault-fetched variable (no secret printed)
+                kubectl create secret generic "$(k8sSecretName)" \
+                  --from-literal=APP_API_KEY="$(APP_API_KEY)" \
+                  -n "$(namespace)" \
+                  --dry-run=client -o yaml | kubectl apply -f -
+
+                # Apply service (stable)
+                kubectl apply -n "$(namespace)" -f k8s/service.yaml
+
+                # Inject image into deployment and apply
+                sed "s|IMAGE_PLACEHOLDER|$(acrLoginServer)/$(imageName):$(imageTag)|g" k8s/deployment.yaml \
+                  | kubectl apply -n "$(namespace)" -f -
+
+                echo "Waiting for rollout..."
+                kubectl rollout status -n "$(namespace)" deploy/devops-assessment-app --timeout=180s
+
+                echo "Pods:"
+                kubectl get pods -n "$(namespace)" -o wide
